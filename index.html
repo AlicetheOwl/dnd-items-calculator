@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Калькулятор снаряжения — D&D 5e</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #1a1714;
+      --bg2:       #221f1b;
+      --bg3:       #2c2822;
+      --border:    #3a342c;
+      --border2:   #4a433a;
+      --text:      #e8ddd0;
+      --text2:     #a09080;
+      --text3:     #6a5e52;
+      --accent:    #c8963c;
+      --accent2:   #e8b86d;
+      --danger:    #c0453a;
+      --warn:      #c8823c;
+      --ok:        #4a9e6a;
+      --radius:    6px;
+      --font:      'Georgia', 'Times New Roman', serif;
+      --font-ui:   system-ui, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    .site-header {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+      display: flex;
+      align-items: baseline;
+      gap: 1rem;
+    }
+    .site-header h1 {
+      font-family: var(--font);
+      font-size: 22px;
+      font-weight: normal;
+      color: var(--accent2);
+      letter-spacing: 0.02em;
+    }
+    .site-header p {
+      font-size: 12px;
+      color: var(--text3);
+    }
+
+    /* ── LAYOUT ── */
+    .app {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 1.25rem 1.25rem 3rem;
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 1.25rem;
+      align-items: start;
+    }
+    @media (max-width: 700px) {
+      .app { grid-template-columns: 1fr; }
+    }
+
+    /* ── CONTROLS ── */
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+    input[type=text], input[type=number], select {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius);
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: var(--font-ui);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type=text]:focus, input[type=number]:focus, select:focus {
+      border-color: var(--accent);
+    }
+    input[type=text] { flex: 1; min-width: 160px; }
+    select { min-width: 160px; color: var(--text2); }
+    select option { background: var(--bg2); }
+
+    .cur-toggle { display: flex; gap: 4px; }
+    .cur-toggle button {
+      padding: 7px 13px;
+      font-size: 12px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--bg2);
+      color: var(--text2);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: var(--font-ui);
+    }
+    .cur-toggle button.active {
+      background: var(--accent);
+      color: #1a1410;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* ── ITEMS PANEL ── */
+    .items-panel {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .cat-tabs {
+      display: flex;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      scrollbar-width: none;
+    }
+    .cat-tabs::-webkit-scrollbar { display: none; }
+    .cat-tab {
+      padding: 9px 14px;
+      font-size: 12px;
+      color: var(--text2);
+      cursor: pointer;
+      white-space: nowrap;
+      border-bottom: 2px solid transparent;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .cat-tab:hover { color: var(--text); }
+    .cat-tab.active {
+      color: var(--accent2);
+      border-bottom-color: var(--accent);
+      font-weight: 500;
+    }
+
+    .items-list {
+      max-height: 480px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border2) transparent;
+    }
+    .item-row {
+      display: flex;
+      align-items: center;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      transition: background 0.1s;
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-row:hover { background: var(--bg3); }
+
+    .item-name { flex: 1; font-size: 13px; color: var(--text); }
+    .item-price { font-size: 12px; color: var(--accent); min-width: 68px; text-align: right; font-family: var(--font); }
+    .item-weight { font-size: 11px; color: var(--text3); min-width: 38px; text-align: right; }
+
+    .qty-ctrl { display: flex; align-items: center; gap: 5px; }
+    .qty-btn {
+      width: 24px; height: 24px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border2);
+      background: var(--bg3);
+      cursor: pointer;
+      font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text2);
+      line-height: 1;
+      transition: all 0.1s;
+    }
+    .qty-btn:hover { border-color: var(--accent); color: var(--accent2); }
+    .qty-num { font-size: 13px; font-weight: 600; min-width: 20px; text-align: center; color: var(--text); }
+
+    .no-results { padding: 2.5rem; text-align: center; font-size: 13px; color: var(--text3); }
+
+    /* ── CART PANEL ── */
+    .cart-panel {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem;
+      position: sticky;
+      top: 1.25rem;
+    }
+    .cart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .cart-title {
+      font-family: var(--font);
+      font-size: 15px;
+      color: var(--accent2);
+      font-weight: normal;
+    }
+    .cart-clear {
+      font-size: 11px;
+      color: var(--text3);
+      cursor: pointer;
+      padding: 3px 8px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: transparent;
+      font-family: var(--font-ui);
+      transition: all 0.15s;
+    }
+    .cart-clear:hover { border-color: var(--danger); color: var(--danger); }
+
+    .cart-items {
+      max-height: 320px;
+      overflow-y: auto;
+      margin-bottom: 12px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border2) transparent;
+    }
+    .cart-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .cart-item:last-child { border-bottom: none; }
+    .cart-item-info { flex: 1; }
+    .cart-item-name { font-size: 12px; color: var(--text); line-height: 1.4; }
+    .cart-item-sub { font-size: 11px; color: var(--text3); margin-top: 1px; }
+    .cart-item-price { font-size: 12px; font-weight: 600; color: var(--accent); white-space: nowrap; font-family: var(--font); }
+    .cart-remove { font-size: 16px; color: var(--text3); cursor: pointer; padding: 0 2px; line-height: 1; transition: color 0.1s; }
+    .cart-remove:hover { color: var(--danger); }
+    .cart-empty { font-size: 12px; color: var(--text3); text-align: center; padding: 1.5rem 0; font-style: italic; }
+
+    .divider { height: 1px; background: var(--border); margin: 10px 0; }
+
+    .total-row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 13px; color: var(--text2); }
+    .total-row.main { color: var(--text); font-weight: 600; font-size: 15px; padding-top: 6px; font-family: var(--font); }
+    .total-row.main span:last-child { color: var(--accent2); }
+
+    /* ── COINS ── */
+    .coins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 12px; }
+    .coin {
+      text-align: center;
+      padding: 7px 3px;
+      border-radius: var(--radius);
+      background: var(--bg3);
+      border: 1px solid var(--border);
+    }
+    .coin-val { font-size: 15px; font-weight: 600; color: var(--accent2); font-family: var(--font); }
+    .coin-label { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+    /* ── BUDGET ── */
+    .budget-row { margin-top: 12px; display: flex; align-items: center; gap: 8px; }
+    .budget-row label { font-size: 11px; color: var(--text2); flex-shrink: 0; }
+    .budget-row input { width: 90px; font-size: 12px; }
+    .budget-bar-wrap { margin-top: 7px; height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+    .budget-bar { height: 100%; border-radius: 3px; transition: width 0.3s, background 0.3s; width: 0; }
+    .budget-info { font-size: 11px; color: var(--text2); margin-top: 5px; text-align: right; }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <h1>⚔ Калькулятор снаряжения — D&D 5e</h1>
+  <p>Цены по Player's Handbook · ttg.club/items</p>
+</header>
+
+<div style="max-width:1100px;margin:0 auto;padding:1.25rem 1.25rem 0;">
+  <div class="controls">
+    <input type="text" id="search" placeholder="Поиск предмета...">
+    <select id="catFilter"><option value="">Все категории</option></select>
+    <div class="cur-toggle">
+      <button id="btn-gp" class="active">зм</button>
+      <button id="btn-sp">см</button>
+      <button id="btn-cp">мм</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <div class="items-panel">
+    <div class="cat-tabs" id="catTabs"></div>
+    <div class="items-list" id="itemsList"></div>
+  </div>
+  <div class="cart-panel">
+    <div class="cart-header">
+      <div class="cart-title">Закупка</div>
+      <button class="cart-clear" id="clearBtn">Очистить</button>
+    </div>
+    <div class="cart-items" id="cartItems"></div>
+    <div class="divider"></div>
+    <div id="totals"></div>
+    <div class="budget-row">
+      <label>Бюджет (зм):</label>
+      <input type="number" id="budgetInput" placeholder="0" min="0">
+    </div>
+    <div class="budget-bar-wrap"><div class="budget-bar" id="budgetBar"></div></div>
+    <div class="budget-info" id="budgetInfo"></div>
+    <div class="coins" id="coinsDisplay"></div>
+  </div>
+</div>
+
+<script>
+const ITEMS = [
+  {cat:"Оружие (простое ближнее)",name:"Дубина",price_cp:10,weight:2},
+  {cat:"Оружие (простое ближнее)",name:"Кинжал",price_cp:200,weight:1},
+  {cat:"Оружие (простое ближнее)",name:"Боевой топорик",price_cp:500,weight:2},
+  {cat:"Оружие (простое ближнее)",name:"Лёгкий молот",price_cp:200,weight:2},
+  {cat:"Оружие (простое ближнее)",name:"Булава",price_cp:500,weight:4},
+  {cat:"Оружие (простое ближнее)",name:"Серп",price_cp:100,weight:2},
+  {cat:"Оружие (простое ближнее)",name:"Посох",price_cp:20,weight:4},
+  {cat:"Оружие (простое ближнее)",name:"Копьё",price_cp:100,weight:3},
+  {cat:"Оружие (воинское ближнее)",name:"Боевой топор",price_cp:1000,weight:4},
+  {cat:"Оружие (воинское ближнее)",name:"Секира",price_cp:3000,weight:7},
+  {cat:"Оружие (воинское ближнее)",name:"Рапира",price_cp:2500,weight:2},
+  {cat:"Оружие (воинское ближнее)",name:"Меч длинный",price_cp:1500,weight:3},
+  {cat:"Оружие (воинское ближнее)",name:"Меч короткий",price_cp:1000,weight:2},
+  {cat:"Оружие (воинское ближнее)",name:"Меч двуручный",price_cp:5000,weight:6},
+  {cat:"Оружие (воинское ближнее)",name:"Молот боевой",price_cp:1500,weight:2},
+  {cat:"Оружие (воинское ближнее)",name:"Молот двуручный",price_cp:3000,weight:10},
+  {cat:"Оружие (воинское ближнее)",name:"Трезубец",price_cp:500,weight:4},
+  {cat:"Оружие (воинское ближнее)",name:"Алебарда",price_cp:2000,weight:6},
+  {cat:"Оружие (воинское ближнее)",name:"Пика",price_cp:500,weight:18},
+  {cat:"Оружие (воинское ближнее)",name:"Цеп",price_cp:1000,weight:2},
+  {cat:"Оружие (воинское ближнее)",name:"Коса",price_cp:1000,weight:5},
+  {cat:"Оружие (воинское ближнее)",name:"Моргенштерн",price_cp:1500,weight:4},
+  {cat:"Оружие (дальнее)",name:"Лук короткий",price_cp:2500,weight:2},
+  {cat:"Оружие (дальнее)",name:"Лук длинный",price_cp:5000,weight:2},
+  {cat:"Оружие (дальнее)",name:"Арбалет лёгкий",price_cp:2500,weight:5},
+  {cat:"Оружие (дальнее)",name:"Арбалет тяжёлый",price_cp:5000,weight:18},
+  {cat:"Оружие (дальнее)",name:"Арбалет ручной",price_cp:7500,weight:3},
+  {cat:"Оружие (дальнее)",name:"Дротик",price_cp:5,weight:0.25},
+  {cat:"Оружие (дальнее)",name:"Праща",price_cp:10,weight:0},
+  {cat:"Оружие (дальнее)",name:"Духовая трубка",price_cp:1000,weight:1},
+  {cat:"Боеприпасы",name:"Стрелы (20 шт)",price_cp:100,weight:1},
+  {cat:"Боеприпасы",name:"Болты (20 шт)",price_cp:100,weight:1.5},
+  {cat:"Боеприпасы",name:"Иглы для трубки (50 шт)",price_cp:100,weight:1},
+  {cat:"Боеприпасы",name:"Пули для пращи (20 шт)",price_cp:4,weight:1.5},
+  {cat:"Доспехи",name:"Стёганый доспех",price_cp:500,weight:8},
+  {cat:"Доспехи",name:"Кожаный доспех",price_cp:1000,weight:10},
+  {cat:"Доспехи",name:"Доспех из шкур",price_cp:1000,weight:12},
+  {cat:"Доспехи",name:"Кольчуга клёпаная",price_cp:3000,weight:13},
+  {cat:"Доспехи",name:"Кольчуга кольчатая",price_cp:7500,weight:20},
+  {cat:"Доспехи",name:"Чешуйчатый доспех",price_cp:5000,weight:45},
+  {cat:"Доспехи",name:"Нагрудник",price_cp:40000,weight:20},
+  {cat:"Доспехи",name:"Полулаты",price_cp:75000,weight:40},
+  {cat:"Доспехи",name:"Латный доспех",price_cp:150000,weight:65},
+  {cat:"Доспехи",name:"Щит деревянный",price_cp:100,weight:6},
+  {cat:"Доспехи",name:"Щит металлический",price_cp:1000,weight:6},
+  {cat:"Наборы снаряжения",name:"Набор исследователя",price_cp:1000,weight:25},
+  {cat:"Наборы снаряжения",name:"Набор взломщика",price_cp:1600,weight:44},
+  {cat:"Наборы снаряжения",name:"Набор дипломата",price_cp:3900,weight:36},
+  {cat:"Наборы снаряжения",name:"Набор артиста",price_cp:4000,weight:38},
+  {cat:"Наборы снаряжения",name:"Набор священника",price_cp:1900,weight:24},
+  {cat:"Наборы снаряжения",name:"Набор учёного",price_cp:4000,weight:10},
+  {cat:"Наборы снаряжения",name:"Набор подземника",price_cp:1200,weight:61},
+  {cat:"Инструменты",name:"Набор взломщика (инстр.)",price_cp:2500,weight:1},
+  {cat:"Инструменты",name:"Набор целителя",price_cp:500,weight:3},
+  {cat:"Инструменты",name:"Плотницкие инструменты",price_cp:800,weight:6},
+  {cat:"Инструменты",name:"Кузнечные инструменты",price_cp:2000,weight:8},
+  {cat:"Инструменты",name:"Алхимические принадлежности",price_cp:5000,weight:8},
+  {cat:"Инструменты",name:"Принадлежности травника",price_cp:500,weight:3},
+  {cat:"Инструменты",name:"Воровские инструменты",price_cp:2500,weight:1},
+  {cat:"Инструменты",name:"Набор для письма",price_cp:1000,weight:5},
+  {cat:"Инструменты",name:"Набор для варки зелий",price_cp:5000,weight:8},
+  {cat:"Снаряжение приключенца",name:"Рюкзак",price_cp:200,weight:5},
+  {cat:"Снаряжение приключенца",name:"Мешок",price_cp:10,weight:0.5},
+  {cat:"Снаряжение приключенца",name:"Корзина",price_cp:40,weight:2},
+  {cat:"Снаряжение приключенца",name:"Котелок",price_cp:200,weight:10},
+  {cat:"Снаряжение приключенца",name:"Свеча",price_cp:1,weight:0},
+  {cat:"Снаряжение приключенца",name:"Сундук",price_cp:500,weight:25},
+  {cat:"Снаряжение приключенца",name:"Альпинистское снаряжение",price_cp:2500,weight:12},
+  {cat:"Снаряжение приключенца",name:"Верёвка пеньковая (50 фт)",price_cp:100,weight:10},
+  {cat:"Снаряжение приключенца",name:"Верёвка шёлковая (50 фт)",price_cp:1000,weight:5},
+  {cat:"Снаряжение приключенца",name:"Крюк-кошка",price_cp:200,weight:4},
+  {cat:"Снаряжение приключенца",name:"Ломик",price_cp:200,weight:5},
+  {cat:"Снаряжение приключенца",name:"Молоток",price_cp:100,weight:3},
+  {cat:"Снаряжение приключенца",name:"Костыли (10 шт)",price_cp:10,weight:3},
+  {cat:"Снаряжение приключенца",name:"Цепь (10 фт)",price_cp:500,weight:10},
+  {cat:"Снаряжение приключенца",name:"Кандалы",price_cp:200,weight:6},
+  {cat:"Снаряжение приключенца",name:"Стальное зеркало",price_cp:500,weight:0.5},
+  {cat:"Снаряжение приключенца",name:"Кремень и огниво",price_cp:5,weight:1},
+  {cat:"Снаряжение приключенца",name:"Факел",price_cp:1,weight:1},
+  {cat:"Снаряжение приключенца",name:"Фонарь-обманщик",price_cp:1000,weight:2},
+  {cat:"Снаряжение приключенца",name:"Фонарь с линзой",price_cp:1000,weight:2},
+  {cat:"Снаряжение приключенца",name:"Масло (фляжка)",price_cp:10,weight:1},
+  {cat:"Снаряжение приключенца",name:"Бутылка стеклянная",price_cp:200,weight:2},
+  {cat:"Снаряжение приключенца",name:"Фляга",price_cp:200,weight:1},
+  {cat:"Снаряжение приключенца",name:"Кошель",price_cp:50,weight:1},
+  {cat:"Снаряжение приключенца",name:"Одеяло",price_cp:50,weight:3},
+  {cat:"Снаряжение приключенца",name:"Спальный мешок",price_cp:100,weight:7},
+  {cat:"Снаряжение приключенца",name:"Брезент (10 кв. фт)",price_cp:10,weight:10},
+  {cat:"Снаряжение приключенца",name:"Палатка на двоих",price_cp:200,weight:20},
+  {cat:"Снаряжение приключенца",name:"Мыло",price_cp:2,weight:0},
+  {cat:"Снаряжение приключенца",name:"Нож малый",price_cp:200,weight:0.5},
+  {cat:"Снаряжение приключенца",name:"Свисток",price_cp:5,weight:0},
+  {cat:"Снаряжение приключенца",name:"Колокольчик",price_cp:100,weight:0},
+  {cat:"Снаряжение приключенца",name:"Чернила (1 унция)",price_cp:1000,weight:0},
+  {cat:"Снаряжение приключенца",name:"Перо",price_cp:2,weight:0},
+  {cat:"Снаряжение приключенца",name:"Пергамент (1 лист)",price_cp:10,weight:0},
+  {cat:"Снаряжение приключенца",name:"Мешочек для компонентов",price_cp:500,weight:2},
+  {cat:"Снаряжение приключенца",name:"Паёк (1 день)",price_cp:5,weight:2},
+  {cat:"Лошади и транспорт",name:"Верховая лошадь",price_cp:7500,weight:0},
+  {cat:"Лошади и транспорт",name:"Тяжёлый конь",price_cp:20000,weight:0},
+  {cat:"Лошади и транспорт",name:"Боевой конь",price_cp:40000,weight:0},
+  {cat:"Лошади и транспорт",name:"Пони",price_cp:3000,weight:0},
+  {cat:"Лошади и транспорт",name:"Мул",price_cp:800,weight:0},
+  {cat:"Лошади и транспорт",name:"Осёл",price_cp:800,weight:0},
+  {cat:"Лошади и транспорт",name:"Слон",price_cp:200000,weight:0},
+  {cat:"Лошади и транспорт",name:"Седло верховое",price_cp:1000,weight:25},
+  {cat:"Лошади и транспорт",name:"Седло боевое",price_cp:2000,weight:40},
+  {cat:"Лошади и транспорт",name:"Седло вьючное",price_cp:500,weight:15},
+  {cat:"Лошади и транспорт",name:"Сумки седельные",price_cp:400,weight:8},
+  {cat:"Лошади и транспорт",name:"Упряжь",price_cp:200,weight:10},
+  {cat:"Лошади и транспорт",name:"Кормушка",price_cp:500,weight:20},
+  {cat:"Лошади и транспорт",name:"Телега",price_cp:1500,weight:0},
+  {cat:"Лошади и транспорт",name:"Карета",price_cp:10000,weight:0},
+  {cat:"Питание и ночлег",name:"Постоялый двор (бедный, сутки)",price_cp:7,weight:0},
+  {cat:"Питание и ночлег",name:"Постоялый двор (скромный, сутки)",price_cp:100,weight:0},
+  {cat:"Питание и ночлег",name:"Постоялый двор (комфортный, сутки)",price_cp:500,weight:0},
+  {cat:"Питание и ночлег",name:"Постоялый двор (роскошный, сутки)",price_cp:20000,weight:0},
+  {cat:"Питание и ночлег",name:"Еда (бедная, день)",price_cp:6,weight:0},
+  {cat:"Питание и ночлег",name:"Еда (скромная, день)",price_cp:30,weight:0},
+  {cat:"Питание и ночлег",name:"Еда (комфортная, день)",price_cp:50,weight:0},
+  {cat:"Питание и ночлег",name:"Пирование (на персону)",price_cp:1000,weight:0},
+  {cat:"Магические фокусы",name:"Аркенный фокус — кристалл",price_cp:1000,weight:1},
+  {cat:"Магические фокусы",name:"Аркенный фокус — сфера",price_cp:2000,weight:3},
+  {cat:"Магические фокусы",name:"Аркенный фокус — жезл",price_cp:1000,weight:1},
+  {cat:"Магические фокусы",name:"Аркенный фокус — посох",price_cp:500,weight:4},
+  {cat:"Магические фокусы",name:"Аркенный фокус — палочка",price_cp:1000,weight:1},
+  {cat:"Магические фокусы",name:"Святой символ — амулет",price_cp:500,weight:1},
+  {cat:"Магические фокусы",name:"Святой символ — эмблема",price_cp:500,weight:0},
+  {cat:"Магические фокусы",name:"Святой символ — реликварий",price_cp:500,weight:2},
+  {cat:"Магические фокусы",name:"Друидский фокус — ветвь омелы",price_cp:100,weight:0},
+  {cat:"Магические фокусы",name:"Друидский фокус — тотем",price_cp:100,weight:0},
+  {cat:"Магические фокусы",name:"Друидский фокус — жезл",price_cp:500,weight:1},
+  {cat:"Магические фокусы",name:"Друидский фокус — посох",price_cp:500,weight:4},
+];
+
+const CATS = [...new Set(ITEMS.map(i => i.cat))];
+let cart = {};
+let currency = 'gp';
+let activeTab = '';
+
+function cpToDisp(cp) {
+  if (currency === 'cp') return cp + ' мм';
+  if (currency === 'sp') {
+    const v = cp / 10;
+    return (Number.isInteger(v) ? v : v.toFixed(1)) + ' см';
+  }
+  const gp = cp / 100;
+  if (gp >= 1) return (Number.isInteger(gp) ? gp : gp.toFixed(2)) + ' зм';
+  const sp = cp / 10;
+  if (sp >= 1) return (Number.isInteger(sp) ? sp : sp.toFixed(1)) + ' см';
+  return cp + ' мм';
+}
+
+function setCurrency(c) {
+  currency = c;
+  ['gp','sp','cp'].forEach(x => document.getElementById('btn-' + x).classList.toggle('active', x === c));
+  renderList(); renderCart();
+}
+
+function getFiltered() {
+  const q = document.getElementById('search').value.toLowerCase();
+  return ITEMS.filter(i => (!q || i.name.toLowerCase().includes(q)) && (!activeTab || i.cat === activeTab));
+}
+
+function renderTabs() {
+  const tabsEl = document.getElementById('catTabs');
+  tabsEl.innerHTML = '';
+  const allTab = document.createElement('div');
+  allTab.className = 'cat-tab' + (activeTab === '' ? ' active' : '');
+  allTab.textContent = 'Все';
+  allTab.addEventListener('click', () => setTab(''));
+  tabsEl.appendChild(allTab);
+  CATS.forEach(c => {
+    const tab = document.createElement('div');
+    tab.className = 'cat-tab' + (activeTab === c ? ' active' : '');
+    tab.textContent = c.replace('(', '').replace(')', '').split(' ')[0];
+    tab.title = c;
+    tab.addEventListener('click', () => setTab(c));
+    tabsEl.appendChild(tab);
+  });
+}
+
+function setTab(c) { activeTab = c; renderTabs(); renderList(); }
+
+function renderList() {
+  const items = getFiltered();
+  const el = document.getElementById('itemsList');
+  el.innerHTML = '';
+  if (!items.length) {
+    const d = document.createElement('div');
+    d.className = 'no-results'; d.textContent = 'Ничего не найдено'; el.appendChild(d); return;
+  }
+  items.forEach(item => {
+    const qty = cart[item.name] ? cart[item.name].qty : 0;
+    const row = document.createElement('div'); row.className = 'item-row';
+    const nm = document.createElement('span'); nm.className = 'item-name'; nm.textContent = item.name;
+    const pr = document.createElement('span'); pr.className = 'item-price'; pr.textContent = cpToDisp(item.price_cp);
+    const wt = document.createElement('span'); wt.className = 'item-weight'; wt.textContent = item.weight > 0 ? item.weight + ' кг' : '—';
+    const ctrl = document.createElement('div'); ctrl.className = 'qty-ctrl';
+    const btnM = document.createElement('button'); btnM.className = 'qty-btn'; btnM.textContent = '−';
+    btnM.addEventListener('click', () => changeQty(item.name, -1));
+    const num = document.createElement('span'); num.className = 'qty-num'; num.textContent = qty;
+    const btnP = document.createElement('button'); btnP.className = 'qty-btn'; btnP.textContent = '+';
+    btnP.addEventListener('click', () => changeQty(item.name, 1));
+    ctrl.append(btnM, num, btnP);
+    row.append(nm, pr, wt, ctrl);
+    el.appendChild(row);
+  });
+}
+
+function changeQty(name, delta) {
+  const item = ITEMS.find(i => i.name === name);
+  if (!item) return;
+  const next = Math.max(0, (cart[name] ? cart[name].qty : 0) + delta);
+  if (next === 0) delete cart[name]; else cart[name] = { ...item, qty: next };
+  renderList(); renderCart();
+}
+
+function clearCart() { cart = {}; renderList(); renderCart(); }
+function removeFromCart(name) { delete cart[name]; renderList(); renderCart(); }
+
+function renderCart() {
+  const entries = Object.values(cart);
+  const el = document.getElementById('cartItems');
+  el.innerHTML = '';
+  if (!entries.length) {
+    const d = document.createElement('div'); d.className = 'cart-empty';
+    d.textContent = 'Корзина пуста'; el.appendChild(d);
+    document.getElementById('totals').innerHTML = '';
+    document.getElementById('coinsDisplay').innerHTML = '';
+    document.getElementById('budgetBar').style.width = '0';
+    document.getElementById('budgetInfo').textContent = '';
+    return;
+  }
+  entries.forEach(e => {
+    const row = document.createElement('div'); row.className = 'cart-item';
+    const info = document.createElement('div'); info.className = 'cart-item-info';
+    const nm = document.createElement('div'); nm.className = 'cart-item-name'; nm.textContent = e.name;
+    const sub = document.createElement('div'); sub.className = 'cart-item-sub';
+    sub.textContent = e.qty + ' × ' + cpToDisp(e.price_cp);
+    info.append(nm, sub);
+    const pr = document.createElement('div'); pr.className = 'cart-item-price'; pr.textContent = cpToDisp(e.price_cp * e.qty);
+    const rm = document.createElement('span'); rm.className = 'cart-remove'; rm.textContent = '×';
+    rm.addEventListener('click', () => removeFromCart(e.name));
+    row.append(info, pr, rm); el.appendChild(row);
+  });
+
+  const totalCp = entries.reduce((s, e) => s + e.price_cp * e.qty, 0);
+  const totalWeight = entries.reduce((s, e) => s + e.weight * e.qty, 0);
+  const totalItems = entries.reduce((s, e) => s + e.qty, 0);
+
+  document.getElementById('totals').innerHTML = `
+    <div class="total-row"><span>Позиций</span><span>${totalItems} шт</span></div>
+    <div class="total-row"><span>Вес</span><span>${totalWeight.toFixed(1)} кг</span></div>
+    <div class="total-row main"><span>Итого</span><span>${cpToDisp(totalCp)}</span></div>`;
+
+  const gp = Math.floor(totalCp / 100), r1 = totalCp % 100, sp = Math.floor(r1 / 10), cp = r1 % 10;
+  document.getElementById('coinsDisplay').innerHTML = `
+    <div class="coin"><div class="coin-val">${gp}</div><div class="coin-label">зм</div></div>
+    <div class="coin"><div class="coin-val">${sp}</div><div class="coin-label">см</div></div>
+    <div class="coin"><div class="coin-val">${cp}</div><div class="coin-label">мм</div></div>
+    <div class="coin"><div class="coin-val">${totalCp}</div><div class="coin-label">мм всего</div></div>`;
+
+  const budget = parseFloat(document.getElementById('budgetInput').value) || 0;
+  if (budget > 0) {
+    const spent = totalCp / 100, pct = Math.min(100, (spent / budget) * 100), over = spent > budget;
+    const bar = document.getElementById('budgetBar');
+    bar.style.width = pct + '%';
+    bar.style.background = over ? '#c0453a' : pct > 80 ? '#c8823c' : '#4a9e6a';
+    const left = budget - spent;
+    document.getElementById('budgetInfo').textContent = over
+      ? 'Превышение на ' + Math.abs(left).toFixed(2) + ' зм'
+      : 'Остаток: ' + left.toFixed(2) + ' зм';
+  } else {
+    document.getElementById('budgetBar').style.width = '0';
+    document.getElementById('budgetInfo').textContent = '';
+  }
+}
+
+const catSel = document.getElementById('catFilter');
+CATS.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; catSel.appendChild(o); });
+
+document.getElementById('search').addEventListener('input', renderList);
+document.getElementById('catFilter').addEventListener('change', () => { activeTab = catSel.value; renderTabs(); renderList(); });
+document.getElementById('btn-gp').addEventListener('click', () => setCurrency('gp'));
+document.getElementById('btn-sp').addEventListener('click', () => setCurrency('sp'));
+document.getElementById('btn-cp').addEventListener('click', () => setCurrency('cp'));
+document.getElementById('clearBtn').addEventListener('click', clearCart);
+document.getElementById('budgetInput').addEventListener('input', renderCart);
+
+renderTabs(); renderList(); renderCart();
+</script>
+</body>
+</html>
